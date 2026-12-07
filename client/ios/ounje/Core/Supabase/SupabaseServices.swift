@@ -1280,7 +1280,7 @@ final class SupabaseMealPrepCycleService {
         }
 
         return try JSONDecoder().decode([SupabaseMealPrepCycleRow].self, from: data)
-            .map(\.plan)
+            .map { $0.plan.withMigratedPublicMediaURLs }
             .filter(Self.hasPersistablePrepContent)
     }
 
@@ -1297,7 +1297,7 @@ final class SupabaseMealPrepCycleService {
         let payload = SupabaseMealPrepCycleUpsertPayload(
             userID: userID,
             planID: plan.id,
-            plan: plan,
+            plan: plan.withMigratedPublicMediaURLs,
             generatedAt: timestampFormatter.string(from: plan.generatedAt),
             periodStart: timestampFormatter.string(from: plan.periodStart),
             periodEnd: timestampFormatter.string(from: plan.periodEnd),
@@ -1812,7 +1812,7 @@ final class SupabaseMealPrepCycleCompletionService {
                 id: $0.id,
                 userID: $0.userID,
                 planID: $0.planID,
-                plan: $0.plan,
+                plan: $0.plan.withMigratedPublicMediaURLs,
                 completedAt: $0.completedAt
             )
         }
@@ -1826,7 +1826,7 @@ final class SupabaseMealPrepCycleCompletionService {
         let payload = SupabaseMealPrepCycleCompletionUpsertPayload(
             userID: userID,
             planID: cycle.planID,
-            plan: cycle.plan,
+            plan: cycle.plan.withMigratedPublicMediaURLs,
             generatedAt: timestampFormatter.string(from: cycle.plan.generatedAt),
             periodStart: timestampFormatter.string(from: cycle.plan.periodStart),
             periodEnd: timestampFormatter.string(from: cycle.plan.periodEnd),

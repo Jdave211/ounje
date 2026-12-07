@@ -2,6 +2,40 @@ import Foundation
 import ImageIO
 import UIKit
 
+enum OunjePublicMediaURL {
+    private static let storagePathPrefix = "/storage/v1/object/public/"
+    private static let mediaBaseURL = "https://d1nhd4wbqcr4xa.cloudfront.net"
+    private static let migratedBuckets: Set<String> = ["recipe-images", "recipe_images", "recipe-videos"]
+
+    static func migratedURLString(for original: String?) -> String? {
+        guard let original, let url = URL(string: original) else { return original }
+        return candidates(for: url).first?.absoluteString ?? original
+    }
+
+    static func candidates(for originalURL: URL) -> [URL] {
+        guard originalURL.scheme?.lowercased() == "https",
+              originalURL.host?.lowercased() == URL(string: SupabaseConfig.url)?.host?.lowercased(),
+              originalURL.user == nil,
+              originalURL.password == nil,
+              let source = URLComponents(url: originalURL, resolvingAgainstBaseURL: false),
+              source.percentEncodedPath.hasPrefix(storagePathPrefix) else {
+            return [originalURL]
+        }
+
+        let objectKey = String(source.percentEncodedPath.dropFirst(storagePathPrefix.count))
+        guard let bucket = objectKey.split(separator: "/", maxSplits: 1).first.map(String.init),
+              migratedBuckets.contains(bucket),
+              let base = URLComponents(string: mediaBaseURL) else {
+            return [originalURL]
+        }
+
+        var destination = base
+        destination.percentEncodedPath = "/\(objectKey)"
+        guard let migratedURL = destination.url else { return [originalURL] }
+        return [migratedURL, originalURL]
+    }
+}
+
 actor ImagePrefetcher {
     static let shared = ImagePrefetcher()
 
@@ -43,13 +77,18 @@ actor ImagePrefetcher {
         }
 
         let task = Task.detached(priority: .utility) { () -> UIImage? in
-            var request = URLRequest(url: url)
-            request.cachePolicy = .returnCacheDataElseLoad
-            guard let (data, response) = try? await URLSession.shared.data(for: request),
-                  let httpResponse = response as? HTTPURLResponse,
-                  (200 ... 299).contains(httpResponse.statusCode)
-            else { return nil }
-            return Self.downsampledImage(from: data, maxPixelSize: 520)
+            for candidate in OunjePublicMediaURL.candidates(for: url) {
+                var request = URLRequest(url: candidate)
+                request.cachePolicy = .returnCacheDataElseLoad
+                guard let (data, response) = try? await URLSession.shared.data(for: request),
+                      let httpResponse = response as? HTTPURLResponse,
+                      (200 ... 299).contains(httpResponse.statusCode),
+                      let image = Self.downsampledImage(from: data, maxPixelSize: 520) else {
+                    continue
+                }
+                return image
+            }
+            return nil
         }
         inFlight[urlString] = task
         let fetchedImage = await task.value
