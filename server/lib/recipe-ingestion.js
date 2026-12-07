@@ -3659,9 +3659,10 @@ function summarizeCompletedImportJob(jobRow, recipeProjection = null) {
   };
 }
 
-function summarizeCompletedImportedRecipe(row) {
+function summarizeCompletedImportedRecipe(row, sourceJob = null) {
   const rawSourceURL = normalizeText(
-    row?.original_recipe_url
+    sourceJob?.source_url
+      ?? row?.original_recipe_url
       ?? row?.recipe_url
       ?? row?.attached_video_url
       ?? null
@@ -3676,8 +3677,8 @@ function summarizeCompletedImportedRecipe(row) {
     review_state: row?.review_state ?? "approved",
     source_type: sourceType || null,
     source_url: rawSourceURL || null,
-    canonical_url: normalizeText(row?.original_recipe_url ?? null) || null,
-    source_text: null,
+    canonical_url: normalizeText(sourceJob?.canonical_url ?? row?.original_recipe_url ?? null) || null,
+    source_text: normalizeText(sourceJob?.input_text ?? null) || null,
     recipe_url: rawSourceURL || null,
     image_url: row?.discover_card_image_url ?? row?.hero_image_url ?? null,
     source: row?.source ?? null,
@@ -3899,7 +3900,10 @@ export async function listCompletedRecipeImportItems({ userID = null, limit = nu
 
   const importedSourceJobIDs = new Set(importedRows.map((row) => normalizeText(row?.source_job_id)).filter(Boolean));
   const importedRecipeIDs = new Set(importedRows.map((row) => normalizeText(row?.id)).filter(Boolean));
-  const importedItems = importedRows.map(summarizeCompletedImportedRecipe);
+  const sourceJobsByID = new Map(rows.map((row) => [normalizeText(row?.id), row]));
+  const importedItems = importedRows.map((row) =>
+    summarizeCompletedImportedRecipe(row, sourceJobsByID.get(normalizeText(row?.source_job_id)) ?? null)
+  );
   const jobRows = rows
     .filter((row) => {
       const jobID = normalizeText(row?.id);
