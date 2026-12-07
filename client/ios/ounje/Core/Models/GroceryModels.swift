@@ -249,6 +249,28 @@ struct MealPlan: Identifiable, Codable, Hashable {
         guard let batches, !batches.isEmpty else { return recipes }
         return batches.flatMap(\.recipes)
     }
+
+    /// Rewrites public media copied to AWS before this plan is displayed or saved.
+    var withMigratedPublicMediaURLs: MealPlan {
+        var migrated = self
+        func migrate(_ planned: PlannedRecipe) -> PlannedRecipe {
+            var updated = planned
+            updated.recipe.cardImageURLString = OunjePublicMediaURL.migratedURLString(
+                for: planned.recipe.cardImageURLString
+            )
+            updated.recipe.heroImageURLString = OunjePublicMediaURL.migratedURLString(
+                for: planned.recipe.heroImageURLString
+            )
+            return updated
+        }
+        migrated.recipes = recipes.map(migrate)
+        migrated.batches = batches?.map { batch in
+            var updated = batch
+            updated.recipes = batch.recipes.map(migrate)
+            return updated
+        }
+        return migrated
+    }
 }
 
 struct MainShopSnapshot: Codable, Hashable, Sendable {
