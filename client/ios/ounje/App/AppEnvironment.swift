@@ -5804,9 +5804,15 @@ final class MealPlanningAppStore: ObservableObject {
             return
         }
 
-        planHistory = decodedHistory
-        latestPlan = decodedHistory.first
-        activeBatchID = decodedHistory.first?.activeBatchID
+        let migratedHistory = decodedHistory.map(\.withMigratedPublicMediaURLs)
+        planHistory = migratedHistory
+        latestPlan = migratedHistory.first
+        activeBatchID = migratedHistory.first?.activeBatchID
+
+        if migratedHistory != decodedHistory,
+           let migratedData = try? JSONEncoder().encode(migratedHistory) {
+            defaults.set(migratedData, forKey: primaryKey)
+        }
 
         if defaults.data(forKey: primaryKey) == nil {
             defaults.set(data, forKey: primaryKey)
@@ -5855,7 +5861,17 @@ final class MealPlanningAppStore: ObservableObject {
             return
         }
 
-        completedMealPrepCycles = decodedCycles.sorted { $0.sortDate > $1.sortDate }
+        let migratedCycles = decodedCycles.map { cycle in
+            var updated = cycle
+            updated.plan = cycle.plan.withMigratedPublicMediaURLs
+            return updated
+        }
+        completedMealPrepCycles = migratedCycles.sorted { $0.sortDate > $1.sortDate }
+
+        if migratedCycles != decodedCycles,
+           let migratedData = try? JSONEncoder().encode(migratedCycles) {
+            defaults.set(migratedData, forKey: primaryKey)
+        }
 
         if defaults.data(forKey: primaryKey) == nil {
             defaults.set(data, forKey: primaryKey)
