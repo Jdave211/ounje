@@ -9,7 +9,7 @@ import { createLoggedOpenAI } from "./openai-usage-logger.js";
 import { getServiceRoleSupabase } from "./supabase-clients.js";
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY ?? "";
-const INSTACART_TRACKER_MODEL = process.env.INSTACART_TRACKER_MODEL ?? "gpt-5-nano";
+const INSTACART_TRACKER_MODEL = process.env.INSTACART_TRACKER_MODEL ?? "gpt-6-luna";
 const INSTACART_TRACKING_ARTIFACT_DIR = process.env.INSTACART_TRACKING_ARTIFACT_DIR
   ?? path.resolve(process.cwd(), "server/logs/instacart-tracking");
 
@@ -164,6 +164,7 @@ async function parseTrackingSnapshotWithLLM({ rawText, imageURLs, currentUrl, sc
   try {
     const response = await openai.responses.create({
       model: INSTACART_TRACKER_MODEL,
+      ...(INSTACART_TRACKER_MODEL.startsWith("gpt-6") ? { reasoning: { effort: "none" } } : {}),
       input: prompt,
     });
 

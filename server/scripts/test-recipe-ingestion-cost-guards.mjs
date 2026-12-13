@@ -24,9 +24,9 @@ const {
   shouldProcessImportInline,
 } = await import("../lib/recipe-ingestion.js");
 
-assert.equal(RECIPE_GATE_MODEL, "gpt-5-nano");
-assert.equal(RECIPE_IMPORT_COMPLETION_MODEL, "gpt-5-nano");
-assert.equal(RECIPE_SEARCH_SYNTHESIS_MODEL, "gpt-5-nano");
+assert.equal(RECIPE_GATE_MODEL, "gpt-6-luna");
+assert.equal(RECIPE_IMPORT_COMPLETION_MODEL, "gpt-6-luna");
+assert.equal(RECIPE_SEARCH_SYNTHESIS_MODEL, "gpt-6-luna");
 assert.equal(RECIPE_INGESTION_MODEL, "gpt-4o-mini");
 
 assert.equal(shouldProcessImportInline({ source_url: "https://vt.tiktok.com/example" }), false);
@@ -83,6 +83,7 @@ assert.equal(
 );
 
 assert.equal(isOpenAITerminalModelError({ status: 400, message: "The model does not exist" }), true);
+assert.equal(isOpenAITerminalModelError({ status: 404, message: "The model `gpt-5-nano` has been deprecated" }), true);
 assert.equal(isOpenAITerminalModelError({ status: 429, message: "rate limit" }), false);
 assert.equal(isOpenAITerminalModelError({ status: 500, message: "server error" }), false);
 

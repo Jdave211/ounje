@@ -45,6 +45,7 @@ const MODEL_PRICING_PER_MILLION = {
   "gpt-5-mini-2025-08-07": { input: 0.25, output: 2.00 },
   "gpt-5-nano": { input: 0.05, output: 0.40 },
   "gpt-5.4-nano": { input: 0.05, output: 0.40 },
+  "gpt-6-luna": { input: 0.10, output: 0.50 },
   "gpt-4o-mini": { input: 0.15, output: 0.60 },
   "gpt-4o-mini-transcribe": { input: 0, output: 0 },
   "text-embedding-3-small": { input: 0.02, output: 0 },
