@@ -471,6 +471,7 @@ function withRecipeAIStage(operation, fn) {
 
 function chatCompletionTemperatureParams(model, temperature) {
   const normalized = String(model ?? "").trim().toLowerCase();
+  if (normalized.startsWith("gpt-6")) return { reasoning_effort: "none" };
   if (normalized.startsWith("gpt-5")) return {};
   return Number.isFinite(Number(temperature)) ? { temperature } : {};
 }
@@ -478,6 +479,12 @@ function chatCompletionTemperatureParams(model, temperature) {
 function chatCompletionLatencyParams(model, maxCompletionTokens = null) {
   const normalized = String(model ?? "").trim().toLowerCase();
   const tokenBudget = Number(maxCompletionTokens);
+  if (normalized.startsWith("gpt-6")) {
+    return {
+      reasoning_effort: "none",
+      ...(Number.isFinite(tokenBudget) && tokenBudget > 0 ? { max_completion_tokens: Math.floor(tokenBudget) } : {}),
+    };
+  }
   if (normalized.startsWith("gpt-5")) {
     return {
       reasoning_effort: "minimal",
@@ -1477,10 +1484,11 @@ function isCanonicalCacheableSource(sourceType, sourceURL) {
 function isOpenAITerminalModelError(error) {
   const status = Number(error?.status ?? error?.code ?? 0);
   const message = String(error?.message ?? error?.error?.message ?? "").toLowerCase();
-  return status === 400 && (
+  return (status === 400 || status === 404) && (
     message.includes("model")
     || message.includes("unsupported")
     || message.includes("does not exist")
+    || message.includes("deprecated")
     || message.includes("invalid_request")
   );
 }
@@ -2303,6 +2311,7 @@ async function assessRecipeLikelihood(source) {
 
   const response = await withRecipeAIStage("recipe_import.gate", () => openai.chat.completions.create({
     model: RECIPE_GATE_MODEL,
+    ...chatCompletionTemperatureParams(RECIPE_GATE_MODEL),
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: RECIPE_GATE_SYSTEM_PROMPT },
@@ -2862,6 +2871,7 @@ async function searchRecipeLinksWithAI(query, { limit = RECIPE_SEARCH_MAX_LINKS,
 
   const response = await withRecipeAIStage("recipe_import.web_reference_search", () => openai.responses.create({
     model: RECIPE_WEB_REFERENCE_MODEL,
+    ...(RECIPE_WEB_REFERENCE_MODEL.startsWith("gpt-6") ? { reasoning: { effort: "none" } } : {}),
     tools: [{ type: "web_search_preview", search_context_size: "low" }],
     tool_choice: "auto",
     max_output_tokens: 3000,
@@ -8833,6 +8843,7 @@ async function synthesizeRecipeFromRecipeSearch(source) {
   const recipeSources = Array.isArray(source.recipe_sources) ? source.recipe_sources.slice(0, 8) : [];
   const response = await withRecipeAIStage("recipe_import.recipe_search_synthesis", () => openai.chat.completions.create({
     model: RECIPE_SEARCH_SYNTHESIS_MODEL,
+    ...chatCompletionTemperatureParams(RECIPE_SEARCH_SYNTHESIS_MODEL),
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: RECIPE_SEARCH_SYSTEM_PROMPT },
@@ -8912,6 +8923,7 @@ async function verifyRecipeSearchSynthesis(normalizedRecipe, source) {
   const recipeSources = Array.isArray(source.recipe_sources) ? source.recipe_sources.slice(0, 8) : [];
   const response = await withRecipeAIStage("recipe_import.recipe_search_verify", () => openai.chat.completions.create({
     model: RECIPE_SEARCH_SYNTHESIS_MODEL,
+    ...chatCompletionTemperatureParams(RECIPE_SEARCH_SYNTHESIS_MODEL),
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: RECIPE_SEARCH_VERIFY_SYSTEM_PROMPT },
